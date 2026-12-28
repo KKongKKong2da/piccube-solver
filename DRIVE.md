@@ -24,12 +24,21 @@ C:/Users/PRINCESS-PC/Documents/piccube-solver 프로젝트에서 작업한다.
 
 | 순서 | 프롬프트 | 검증 기준 (요약) |
 |---|---|---|
-| S1 | prompts/S1.md | 랜덤20수→역순→원복 1000회 |
-| S2 | prompts/S2.md | 랜덤100종 솔버 100/100 |
+| S1 | prompts/S1.md | 랜덤20수→역순→원복 1000회 ✅ (v0.1-skeleton) |
+| S2 | prompts/S2.md | 랜덤100종 솔버 100/100 ✅ (v0.2-solver) |
+| S3-0 | prompts/S3-0-center.md | 중심각 단일 엔진: oracle 일치+왕복 1000회 (재개 지점) |
 | S3a | prompts/S3-1.md | commutator 테이블 생성·종류 분포 보고 |
 | S3b | prompts/S3-2.md | 후처리 난상태 100종 100/100 |
 | S4 | prompts/S4.md | 엔드투엔드 20회 + 오입력 50종 차단 |
 | S5 | prompts/S5.md | 도안 편집 + 사진 45/54 정확 |
+
+## 현재 상태 (2026-12-28)
+
+- main = v0.2-solver (S1·S2 green). 중심 모델 실험은 브랜치
+  chatbox/s3-center-model-wip에만 있음 (green 아님).
+- 중단 지점·미해결 문제·재개 절차 = notes/S3_CENTER_STATUS.md.
+- 새 채팅 재개 순서: PLAN.md + milestones/S3.md + notes/S3_CENTER_STATUS.md
+  읽히고 prompts/S3-0-center.md를 과제로 전달.
 
 ## 주의
 
