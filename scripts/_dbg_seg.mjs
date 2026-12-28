@@ -1,5 +1,5 @@
+// cubejs의 move 파서 토큰 지원 범위 확인
 import { readFileSync } from 'node:fs';
-const s = readFileSync('C:/Users/PRINCESS-PC/Documents/piccube-solver/scripts/verify_s1.mjs', 'utf8');
-const i = s.indexOf('G5 (S3-0)');
-console.log('idx', i);
-console.log(s.slice(i - 260, i + 1500));
+const s = readFileSync('C:/Users/PRINCESS-PC/Documents/piccube-solver/node_modules/cubejs/lib/cube.js', 'utf8');
+const i = s.indexOf('Invalid move');
+console.log(s.slice(i - 2400, i + 60));

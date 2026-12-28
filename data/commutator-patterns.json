@@ -1,0 +1,12 @@
+{
+  "generated": "S3-1",
+  "source": "scripts/build_commutator.mjs",
+  "total": 0,
+  "distribution": {
+    "cls": {},
+    "len": {},
+    "pieceDiff": {},
+    "centRot": {}
+  },
+  "patterns": []
+}
