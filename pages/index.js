@@ -12,6 +12,7 @@
 //   이동 적용·재생·풀림 판정 = cubeEngine.mjs, 입력 검증 = input.mjs, 해 = postProcess.mjs.
 
 import Head from 'next/head';
+import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -161,6 +162,9 @@ export default function App() {
             disabled={!solution}>
             풀이
           </button>
+          <Link href="/map"><button>정답 지도 편집</button></Link>
+          <Link href="/scan"><button>사진 인식</button></Link>
+          <Link href="/practice"><button>연습기</button></Link>
         </div>
 
         {stage === 'input' && (

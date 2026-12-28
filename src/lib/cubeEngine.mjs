@@ -171,6 +171,39 @@ export const isSolved = (facelets, centers) =>
 // 54칸 정답(칸 p = 조각 p) 여부. 중심 그림 회전각은 보지 않는다 (S2 판정 기준).
 export const isFaceletsSolved = (facelets) => facelets.every((v, i) => v === i);
 
+// 조각 그림 회전각 (2026-12-28 사용자 지적 반영 — 그림큐브의 핵심 자유도)
+//   조각 facelet q가 자리 p에 놓였을 때, 그 조각의 "주축 facelet"(코너는
+//   home[j][0] = U/D 스티커, 모서리는 home[j][0] = U/D 스티커)이
+//   자리 home_i의 몇 번 슬롯에 왔는지로 방향이 정해진다.
+//   movePermutation 규칙: 칸 home_i[n] ← facelet home_j[(n-ori)%k].
+//   칸 p=home_i[n]에 온 facelet q=home_j[m]이면 그 조각의 꼬임 ori=(n-m)%k.
+//   렌더 회전각 = 코너 ori*120°(3방향), 모서리 ori*180°(정방향/뒤집힘),
+//   중심 facelet은 0 (그 면 중심 캡 각은 centers[6]가 따로 담당).
+//   이 계산은 이동 시뮬레이터와 무관한 순수 함수다: facelets 54칸만 입력받는다.
+export function pieceRotAt(facelets, p) {
+  const q = facelets[p];
+  const kind = KIND_OF[p];
+  if (kind === 0) return 0;
+  if (kind === 1) {
+    const i = CORNER_OF[p];
+    const j = CORNER_OF[q];
+    const n = CORNER_FACELETS[i].indexOf(p);
+    const m = CORNER_FACELETS[j].indexOf(q);
+    if (n < 0 || m < 0) throw new Error('pieceRotAt: not a corner facelet ' + p);
+    return (((n - m) % 3) + 3) % 3 * 120;
+  }
+  const i = EDGE_OF[p];
+  const j = EDGE_OF[q];
+  const n = EDGE_FACELETS[i].indexOf(p);
+  const m = EDGE_FACELETS[j].indexOf(q);
+  if (n < 0 || m < 0) throw new Error('pieceRotAt: not an edge facelet ' + p);
+  return (((n - m) % 2) + 2) % 2 * 180;
+}
+
+export function pieceRots(facelets) {
+  return facelets.map((_, p) => pieceRotAt(facelets, p));
+}
+
 // 중심 캡 수동 정렬 (그림큐브 후처리의 물리 조작, PLAN §3-개정2)
 //   그림큐브의 중심 캡은 손으로 돌릴 수 있다. 캡을 돌리면
 //   - 그 면 중심 스티커의 그림 각도만 바뀐다 (면 정면 시계 각 → 0).

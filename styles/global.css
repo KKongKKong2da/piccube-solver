@@ -68,3 +68,9 @@ button:disabled { opacity: 0.4; cursor: default; }
 .center-guide { border: 1px solid #33454f; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 6px; }
 .center-guide ul { margin: 0; padding-left: 18px; font-size: 13px; }
 .error { color: #ff8a8a; }
+
+/* S5 사진 인식: 신뢰도 낮은 칸 점멸 */
+@keyframes piccube-blink { 0%,100% { outline-color: #ffd24a; } 50% { outline-color: transparent; } }
+.cell.blink { outline: 3px solid #ffd24a; outline-offset: -3px; animation: piccube-blink 0.9s step-end infinite; }
+.panel label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #b9c7d0; }
+.panel input[type=file] { font-size: 12px; color: #9ab; }
