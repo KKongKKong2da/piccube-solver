@@ -51,3 +51,8 @@ C:/Users/PRINCESS-PC/Documents/piccube-solver 프로젝트에서 작업한다.
 - node stdout이 삼켜지는 일 발생: 검증은 절대경로 `node <절대>/scripts/_go.cjs
   <절대 스크립트> <절대 out.txt>`로 실행하고 out.txt를 read_file로 볼 것.
 - npm은 `npm.cmd`로 호출. cd는 호출 사이에 유지되지 않음 → 절대경로.
+
+## 새 채팅 첫 프롬프트 (합본)
+
+완주용 통합 프롬프트 = `prompts/NEW_CHAT_ALL.md`.
+복사해서 그대로 붙여넣으면 S6 재개 → S7 배포까지 이어진다.
