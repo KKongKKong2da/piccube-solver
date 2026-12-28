@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   applyMove, randomMoves, inverseTokens, isSolved, solvedFacelets, solvedCenters,
 } from '../src/lib/cubeEngine.mjs';
+import { solve } from '../src/lib/solver.mjs';
 import {
   netCells, BUTTON_MOVES, markDesignA, markDesignB, ROT_MARK, arrowForRotation,
 } from '../src/lib/net.mjs';
@@ -18,6 +19,8 @@ export default function Home() {
   const [scrambleCount, setScrambleCount] = useState(10);
   const [design, setDesign] = useState('B');
   const [restored, setRestored] = useState(false);
+  const [solution, setSolution] = useState(null);
+  const [solveError, setSolveError] = useState('');
   const hydrated = useRef(false);
 
   useEffect(() => {
@@ -37,9 +40,22 @@ export default function Home() {
     setFacelets(nf);
     setCenters(nc);
     setLastAlg(label);
+    setSolution(null);
+    setSolveError('');
     const storage = getStorage();
     if (storage) saveState(storage, nf, nc);
   }, []);
+
+  const doSolve = useCallback(() => {
+    try {
+      const moves = solve(facelets, centers);
+      setSolution(moves);
+      setSolveError('');
+    } catch (e) {
+      setSolution(null);
+      setSolveError(String(e.message || e));
+    }
+  }, [facelets, centers]);
 
   const pressMove = useCallback((token) => {
     const next = applyMove(facelets, centers, token);
@@ -119,8 +135,24 @@ export default function Home() {
               </button>
             </div>
 
+            <div className="solve">
+              <button className="solve-btn" onClick={doSolve}>풀기</button>
+              {solution && (
+                <p className="alg">
+                  해 {solution.length}수: {solution.join(' ')}
+                </p>
+              )}
+              {solveError && <p className="alg error">오류: {solveError}</p>}
+              {solution && (
+                <p className="note">
+                  총 이동 수 {solution.length}. 이 해는 색상 정렬(도안 ㄱ)까지이며,
+                  중심 그림 회전은 S3 후처리가 복원한다.
+                </p>
+              )}
+            </div>
+
             <p className="alg">최근: {shownAlg || '(없음)'}</p>
-            <p className="note">localStorage 자동 저장, 새로고침 시 복구. 솔버·입력화면·이미지 없음.</p>
+            <p className="note">localStorage 자동 저장, 새로고침 시 복구. 입력화면·이미지 없음.</p>
           </section>
         </div>
       </main>

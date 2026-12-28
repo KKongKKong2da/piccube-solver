@@ -1,6 +1,7 @@
 node_modules/
 .next/
 out/
+_out/
 out_*.txt
 *.log
 .DS_Store

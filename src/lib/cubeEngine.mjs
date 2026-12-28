@@ -54,12 +54,16 @@ export function movePermutation(token) {
   for (let i = 0; i < 8; i++) {
     const j = cube.cp[i];
     const ori = cube.co[i];
-    for (let n = 0; n < 3; n++) perm[CORNER_FACELETS[i][n]] = CORNER_FACELETS[j][(n + ori) % 3];
+    // cubejs asString: 칸 home_i[(n+ori)%3]에 조각 j의 색[n]을 놓는다.
+    // 즉 칸 home_i[k]에는 조각 j의 색[k-ori]가 와야 하므로
+    // 그 색을 가진 facelet home_j[(k-ori)%3]을 칸 home_i[k]에 놓는다.
+    for (let n = 0; n < 3; n++) perm[CORNER_FACELETS[i][n]] = CORNER_FACELETS[j][(n - ori + 3) % 3];
   }
   for (let i = 0; i < 12; i++) {
     const j = cube.ep[i];
     const ori = cube.eo[i];
-    for (let n = 0; n < 2; n++) perm[EDGE_FACELETS[i][n]] = EDGE_FACELETS[j][(n + ori) % 2];
+    // 모서리도 동일 (cubejs: 칸 home_i[(n+ori)%2]에 조각 j의 색[n])
+    for (let n = 0; n < 2; n++) perm[EDGE_FACELETS[i][n]] = EDGE_FACELETS[j][(n - ori + 2) % 2];
   }
   if (perm.some((v) => v < 0)) throw new Error('perm hole token ' + token);
   if (new Set(perm).size !== 54) throw new Error('perm not bijective token ' + token);

@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "verify:s1": "node scripts/verify_s1.mjs",
+    "verify:s2": "node scripts/verify_s2.mjs",
     "verify:storage": "node scripts/verify_storage.mjs"
   },
   "dependencies": {
