@@ -102,13 +102,32 @@ const id = { facelets: solvedFacelets(), centers: solvedCenters() };
   if (s.centers.join(',') !== want) fail('R2 L2 centers=' + s.centers.join(',') + ' want=' + want);
 }
 {
-  // 슬라이스·통째 회전은 S1 범위 밖 → 예외로 막히는 것 확인
-  let threw = false;
-  try { applyAlg(id.facelets, id.centers, 'M'); } catch (e) { threw = true; }
-  if (!threw) fail('M should be rejected before S3');
-  threw = false;
-  try { applyAlg(id.facelets, id.centers, 'x'); } catch (e) { threw = true; }
-  if (!threw) fail('x should be rejected before S3');
+  // G5 (S3-0) 게이트 문구 갱신:
+  //   S1 화면의 사용자 입력은 face turn 18종만 내보낸다 (pages/index.jsx MOVE_KEYS).
+  //   슬라이스·통째 회전은 S1이 만들지 않는 입력이므로 여기서 막지 않는다
+  //   (중심 모델이 S3-0에서 확정되어 M/x를 정상 계산한다).
+  //   대신 "S1이 실제로 쓰는 이동은 face turn 18종뿐"임을 명시 검사한다.
+  const S1_TOKENS = FACES.flatMap((f) => [f, f + "'", f + '2']);
+  if (S1_TOKENS.length !== 18) fail('S1 move set size ' + S1_TOKENS.length);
+  for (const t of S1_TOKENS) {
+    const s = applyAlg(id.facelets, id.centers, t);
+    // face turn: 자리 불변, 자기 면 각만 90*p
+    const p = t.length === 1 ? 1 : (t[1] === '2' ? 2 : 3);
+    const wantStr = FACES.map((g) => (g === t[0] ? (90 * p) % 360 : 0)).join(',');
+    if (s.centers.join(',') !== wantStr) {
+      fail('S1 token ' + t + ' centers=' + s.centers.join(',') + ' want=' + wantStr);
+    }
+    if (CENTER_FACELET.map((p) => s.facelets[p]).join(',') !== CENTER_FACELET.join(',')) {
+      fail('S1 token ' + t + ' moved center slots');
+    }
+  }
+  // 슬라이스는 S1 UI가 내보내지 않음을 실제 UI 테이블에서 확인 (pages/index.js BUTTON_MOVES)
+  const { BUTTON_MOVES } = await import('../src/lib/net.mjs');
+  if (BUTTON_MOVES.length !== 18) fail('UI move table size ' + BUTTON_MOVES.length);
+  for (const t of BUTTON_MOVES) {
+    if (!FACES.includes(t[0])) fail('UI emits non-face turn ' + t);
+    if (t.length > 2) fail('UI emits wide/slice token ' + t);
+  }
 }
 
 // ---- 2) S1 완료 판정: 랜덤 20수 → 역순 20수 → 원상복귀 1000회 ----

@@ -53,7 +53,14 @@ const AXIS = { x: V(1, 0, 0), y: V(0, 1, 0), z: V(0, 0, 1) };
 
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const rot90 = (v, axis, dir) => { const c = cross(axis, v); return [dir * c[0], dir * c[1], dir * c[2]]; };
+// 90도 회전 (Rodrigues): v' = dir*(axis × v) + axis*(axis · v)
+//   축 정렬 성분(axis·v ≠ 0)은 그대로 유지된다. 이게 빠지면
+//   축 정렬 벡터(예: x축 회전에서의 R,L 스티커 up)가 0 벡터가 되어 소실한다.
+const rot90 = (v, axis, dir) => {
+  const c = cross(axis, v);
+  const a = dot(axis, v);
+  return [dir * c[0] + axis[0] * a, dir * c[1] + axis[1] * a, dir * c[2] + axis[2] * a];
+};
 
 const TOKEN_AXIS = {
   U: ['y', -1], R: ['x', -1], F: ['z', -1], D: ['y', 1], L: ['x', 1], B: ['z', 1],
@@ -66,21 +73,26 @@ export const WIDE_TO_BASIC = {
 };
 
 // 중심 스티커 자리 permutation (cubejs center 그대로). face turn은 identity.
+// 토큰 전체(U, U', U2, M, M', M2 …)로 계산한다. token[0]만 쓰면 역회전이
+// 정방향 순열을 재활용하여 왕복이 깨진다.
 const PERM_CACHE = new Map();
 export function centerPerm(token) {
-  const key = token[0];
-  if (PERM_CACHE.has(key)) return PERM_CACHE.get(key);
+  if (PERM_CACHE.has(token)) return PERM_CACHE.get(token);
   const c = new Cube();
-  c.move(key);
+  c.move(token);
   const destOf = {}; // 스티커 원면 → 도착 면 자리
   for (let p = 0; p < 6; p++) destOf[FACES[c.center[p]]] = FACES[p];
-  PERM_CACHE.set(key, destOf);
+  PERM_CACHE.set(token, destOf);
   return destOf;
 }
 
-// 상태: 면 자리 index(URFDLB)별 { n, up }
+// 상태: 면 자리 index(URFDLB)별 { n, up, origin }
+//   origin = 그 스티커의 원면 (정렬 상태에서 출발한 면).
+//   centerPerm의 destOf는 "스티커 원면 → 도착 면 자리"이므로
+//   자리 순환은 origin으로만 적용할 수 있다 (자리 이름으로 적용하면
+//   슬라이스 연속 적용에서 엉뚱한 자리로 이동한다).
 export const solvedCenterVecs = () =>
-  FACES.map((f) => ({ n: FACE_NORMAL[f].slice(), up: FACE_UP[f].slice() }));
+  FACES.map((f) => ({ n: FACE_NORMAL[f].slice(), up: FACE_UP[f].slice(), origin: f }));
 
 export function applyCenterMove(vecs, token) {
   if (WIDE_TO_BASIC[token[0]]) {
@@ -102,13 +114,13 @@ export function applyCenterMove(vecs, token) {
   const [axisKey, dir0] = spec;
   const axis = AXIS[axisKey];
   const base = token[0];
-  const destOf = centerPerm(base);
+  const destOf = centerPerm(token);
   // slice는 축 정면 중심 스티커에 영향 없음
   const axisFace = SLICE[base] ? { y: ['U', 'D'], x: ['R', 'L'], z: ['F', 'B'] }[SLICE[base]] : null;
 
   const next = new Array(6);
   for (let f = 0; f < 6; f++) {
-    const srcFace = FACES[f];
+    const srcFace = vecs[f].origin;   // 스티커 원면 (자리 이름 아님)
     let n = vecs[f].n.slice();
     let up = vecs[f].up.slice();
     const affected =
@@ -122,7 +134,7 @@ export function applyCenterMove(vecs, token) {
       }
     }
     const slot = faceIndex(destOf[srcFace]);
-    next[slot] = { n, up };
+    next[slot] = { n, up, origin: srcFace };
   }
   return next;
 }

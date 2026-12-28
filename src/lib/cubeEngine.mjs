@@ -18,7 +18,18 @@
 //   S3-1 후처리 테이블 단계에서 정의·검증한다 (그 단계 전용 기능).
 //   applyCenterMove는 슬라이스·통째 회전을 받으면 에러로 막는다.
 
+// 중심 회전 (S3-0 확정): centerModel.mjs 단일 경로
+//   중심 스티커 상태 {자리, 화살표}는 (facelets 중심칸 자리 순열, centers[6])
+//   쌍과 1:1 대응한다 (scripts/_pair_state_probe.mjs 10000/10000 양방향 항등).
+//   이동 적용: 현재 (facelets,centers) → 스티커 복원 → centerModel 이동
+//   → 새 centers + 새 자리 순열. 새 자리 순열이 facelets 이동과 일치하는지
+//   매 이동 마다 단언한다.
+
 import Cube from 'cubejs';
+import {
+  solvedCenterStickers, applyCenterMove, centersFromStickers, centerSlotPerm,
+  centerStickersFrom, FACES as CFACES,
+} from './centerModel.mjs';
 
 export const FACES = ['U', 'R', 'F', 'D', 'L', 'B'];
 export const faceIndex = (letter) => FACES.indexOf(letter);
@@ -87,19 +98,20 @@ export function applyMove(facelets, centers, token) {
   const perm = movePermutation(token);
   const nextFacelets = new Array(54);
   for (let p = 0; p < 54; p++) nextFacelets[p] = facelets[perm[p]];
-  const nextCenters = centers.slice();
-  if (FACES.includes(token[0])) {
-    // face turn: 자기 면 중심 그림만 시계 90도 * power
-    const i = faceIndex(token[0]);
-    nextCenters[i] = (nextCenters[i] + 90 * tokenPower(token)) % 360;
-  } else if (BASIC_TOKENS.has(token)) {
-    // 없음 (FACES의 파생만 basic)
-  } else {
-    throw new Error(
-      'center rotation for slice/whole is not defined before S3: ' + token
-    );
+
+  // 중심: (자리 순열, 각) → 스티커 복원 → 이동 → 새 각
+  const permByFace = CENTER_FACELET.map((p) => Math.floor(facelets[p] / 9));
+  const stickers = centerStickersFrom(permByFace, centers);
+  const moved = applyCenterMove(stickers, token);
+  const newCenters = centersFromStickers(moved);
+  // 자기 일관성 단언: centerModel 자리 순환 == facelets 중심칸 순열
+  const modelPerm = centerSlotPerm(moved).map((f) => CFACES.indexOf(f));
+  const facePerm = CENTER_FACELET.map((p) => Math.floor(nextFacelets[p] / 9));
+  if (modelPerm.join('') !== facePerm.join('')) {
+    throw new Error('center slot mismatch at ' + token +
+      ' model=' + modelPerm.join('') + ' facelets=' + facePerm.join(''));
   }
-  return { facelets: nextFacelets, centers: nextCenters };
+  return { facelets: nextFacelets, centers: newCenters };
 }
 
 // 정본: 알고리즘 문자열 적용
@@ -143,5 +155,26 @@ export function randomMoves(n, rng = Math.random) {
 
 export const isSolved = (facelets, centers) =>
   facelets.every((v, i) => v === i) && centers.every((v) => v % 360 === 0);
+
+// 54칸 정답(칸 p = 조각 p) 여부. 중심 그림 회전각은 보지 않는다 (S2 판정 기준).
+export const isFaceletsSolved = (facelets) => facelets.every((v, i) => v === i);
+
+// 중심 캡 수동 정렬 (그림큐브 후처리의 물리 조작, PLAN §3-개정2)
+//   그림큐브의 중심 캡은 손으로 돌릴 수 있다. 캡을 돌리면
+//   - 그 면 중심 스티커의 그림 각도만 바뀐다 (면 정면 시계 각 → 0).
+//   - 조각 자리(facelets)는 전혀 움직이지 않는다.
+//   그래서 54칸 정답 상태에서 6개 캡을 정렬하면 완전 풀림이다.
+//   이 함수는 "사용자가 캡을 정렬했다"를 시뮬레이터에 반영하는 정본이며,
+//   facelets는 그대로 두고 centers만 0으로 돌린다.
+export function centerCapTwist(facelets, centers) {
+  if (!isFaceletsSolved(facelets)) {
+    throw new Error('centerCapTwist requires 54-cell solved facelets');
+  }
+  centers.forEach((a) => {
+    const x = ((a % 360) + 360) % 360;
+    if (x % 90 !== 0) throw new Error('centerCapTwist non-90 angle ' + a);
+  });
+  return { facelets: facelets.slice(), centers: [0, 0, 0, 0, 0, 0] };
+}
 
 export { Cube };
