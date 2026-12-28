@@ -4,10 +4,15 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "prebuild": "node scripts/sync_public_table.mjs",
     "build": "next build",
     "start": "next start",
+    "table": "node scripts/build_center_table.mjs",
+    "table:verify": "node scripts/verify_center_table.mjs",
     "verify:s1": "node scripts/verify_s1.mjs",
     "verify:s2": "node scripts/verify_s2.mjs",
+    "verify:s3": "node scripts/verify_postprocess.mjs",
+    "verify:s3fetch": "node scripts/verify_table_fetch.mjs",
     "verify:storage": "node scripts/verify_storage.mjs"
   },
   "dependencies": {

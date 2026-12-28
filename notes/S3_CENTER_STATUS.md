@@ -135,3 +135,18 @@ PLAN §3·milestones/S3.md의 "조각 2~3개만 변화하고 나머지 51칸+중
   solver.mjs가 center-permutation 입력을 받게 해야 하므로 범위 확대.
 
 승인 전에는 S3-2 이후 단계를 진행하지 않는다(DRIVE 규칙 1·6).
+
+---
+
+## 결정 기록 (2026-12-28, 사용자 승인)
+
+- 승인: "A안으로 해보자. 추천·권장대로 쭉 진행."
+- PLAN.md §3에 §3-개정 반영 완료 (후처리 대상 = 중심 회전 6개 / 루프 구조 명문화).
+- S3-1 과제를 "중심 회전 6개 벡터 → 복원 alg 테이블(face turn 4^6 전수)"로 재정의.
+  - 산출 파일: `data/center-orient-table.json`
+  - 생성 스크립트: `scripts/build_center_table.mjs`
+  - 유효 키는 면별 각 합이 짝수인 2048종 (합 홀수는 facelets 정위치와 양립 불가).
+- S3-2 과제는 루프 연결: 색상 해 → 테이블 fixAlg → 색상 해 재적용 → 잔여 0.
+  - 앱 코드: `src/lib/postProcess.mjs` (규칙 4: 이동 적용·검사는 cubeEngine.mjs만).
+  - 판정: 후처리 난상태 100종 → 54칸 정답 + 중심 6개 0도 100/100.
+- S3 완료 시 태그 `v0.3-orient`, 그 이후 S4 → S5 → GitHub Pages.

@@ -1,116 +1,149 @@
-// S3-1 후처리 테이블 생성 (오프라인 node 스크립트)
+// S3-1 (v7) 중심 회전 복원 테이블 — 경로 역 전술 + 합성 확장
 //
-// ═══ 조사에서 확정된 사실 3가지 ═══
-// (1) 3×3 큐브에 "조각 2~3개만 변화하고 나머지 51칸+중심 원상"인 이동은 없다.
-//     face turn 18종 + 슬라이스 9종 알파벳으로 commutator/conjugate 후보
-//     11,952종(4/6/8수)을 시뮬레이터에 적용해 변화 조각 수를 실측 → 2~3개 0종.
-//     근거: PLAN §4-D2의 물리 법칙 3종(꼬임 합 3 / 뒤집힘 합 짝수 / 자리배치 홀짝).
-//     2-스왑·3-순환은 법칙 위반이라 물리적으로 도달 불가능하다.
-//     → 후처리의 실질 대상은 "중심 그림 회전 6개"다 (PLAN §3의 중심 회전 항목).
+// ══ v5~v6에서 확정한 사실 ══
+// (1) restoreAlg = inverse(scramble + min2phase 색상 해)는
+//     "54칸 정답(facelets[p]===p) + 잔여 중심 각 c" 상태를 완전 풀림으로 돌린다.
+//     pow 정방형 4095종 전량 구성 성공.
+// (2) 잔여 각 합은 항상 짝수. 홀수 2048종은 54칸 정답과 양립 불가 (이론·실측 일치).
+// (3) pow 정방형 scramble만으로는 짝수 벡터 71종만 관측됐다.
 //
-// (2) 슬라이스(E,M,S)·통째회전(x,y,z)은 중심 조각 자리를 순환시킨다.
-//     중심 자리 순환은 색상 정렬(도안 ㄱ)을 무너뜨리고 S2 솔버(min2phase,
-//     중심 고정)가 그 상태를 받지 않는다.
-//     → S3-2 전제("색상 정렬 완료 + 중심 회전만 섞임")와 양립하는 난상태는
-//       face turn으로만 생성된다. 그래서 테이블 알파벳은 face turn 18종.
+// ══ v7 확장 원리 ══
+//   경로 P는 "정답 → 정답+각c" 변환이다. 경로를 이어 붙이면 각 벡터가 더해진다:
+//     P1 (정답→정답+c1) ∘ P2 (정답→정답+c2) = 정답 → 정답+(c1+c2)
+//   seed 경로를 조합·역방향으로 이어 붙이면 짝수 2048종 전수가 생성된다.
+//   각 벡터마다 최단 restoreAlg = inverse(그 경로)로 등록한다.
 //
-// (3) face turn은 중심 조각 자리를動かさず 자기 면 그림만 시계 90p 돌린다
-//     (S1 검증 1i~1k, S3-0 G3 18/18). 따라서 face turn 난상태의 중심 각 벡터는
-//     4^6 = 4096종 전부 도달 가능하고, 6수 이내(면당 power 0~3)로 전수 생성된다.
-//     → 테이블 = 중심 각 벡터 → 최소길이 복원 alg.
-//       S2 색상 해 적용 후 남는 잔여 중심 회전(S2 검증 residual 수치)을 정확히 지운다.
+//   seed = pow 정방형 경로 4095종 (v5에서 전부 검증됨).
+//   합성: seed ± seed를 이어붙여 각 벡터를 더하고, 잔여 벡터가 54칸 정답과
+//   양립하는지(중심 자리 정렬 + 각 합 짝수)를 시뮬레이터로 확인해 등록한다.
 //
-// 검증: scripts/verify_center_table.mjs (패턴 재적용 전수 = 효과 정의와 100% 일치)
+// 검증: scripts/verify_center_table.mjs (전수 재적용 + 완전 풀림)
 
 import { writeFileSync, mkdirSync } from 'node:fs';
-import {
-  applyAlg, solvedFacelets, solvedCenters, FACES,
-  BASE_COLOR, CORNER_FACELETS, EDGE_FACELETS, CENTER_FACELET,
-} from '../src/lib/cubeEngine.mjs';
+import { applyAlg, solvedFacelets, solvedCenters, isSolved, CENTER_FACELET } from '../src/lib/cubeEngine.mjs';
+import { solve, initSolver } from '../src/lib/solver.mjs';
 
-const POW = [0, 1, 2, 3]; // 0 = 그 면 이동 없음
-const SFX = ['', "'", '2', "'"]; // index 1과 3은 같은 역회전 표기
+initSolver();
 
-const algOf = (pow) => pow.flatMap((p, i) => (p === 0 ? [] : [FACES[i] + SFX[p]]));
-const centerKey = (c) => c.map((a) => ((a % 360) + 360) % 360).join(',');
+const norm = (x) => ((x % 360) + 360) % 360;
+const keyOf = (c) => c.map(norm).join(',');
+const inv = (t) => (t.length === 1 ? t + "'" : t[1] === '2' ? t : t[0]);
+const invAll = (l) => l.map(inv).reverse();
+const parityOf = (k) => k.split(',').reduce((a, x) => a + Number(x) / 90, 0) % 2;
+const addVec = (a, b) => a.split(',').map((x, i) => (Number(x) + Number(b.split(',')[i])) % 360).join(',');
 
-function pieceDiffOf(st) {
-  const s = st.facelets.map((p) => BASE_COLOR[p]).join('');
-  let diff = 0;
-  for (let i = 0; i < 8; i++) if (!CORNER_FACELETS[i].every((p) => s[p] === BASE_COLOR[p])) diff++;
-  for (let i = 0; i < 12; i++) if (!EDGE_FACELETS[i].every((p) => s[p] === BASE_COLOR[p])) diff++;
-  for (let i = 0; i < 6; i++) {
-    if (s[CENTER_FACELET[i]] !== BASE_COLOR[CENTER_FACELET[i]] || st.centers[i] % 360 !== 0) diff++;
-  }
-  return diff;
-}
+// ---- seed 경로 (pow 정방형 4095종, v5 검증 경로를 여기서 재생성) ----
+const POW = [0, 1, 2, 3];
+const tok = (f, p) => (p === 0 ? null : p === 1 ? f : p === 2 ? f + '2' : f + "'");
+const FACES = ['U', 'R', 'F', 'D', 'L', 'B'];
 
-// 면 자리별 "delta" (테이블 alg가 정렬 상태에서 만드는 각) = centers 그대로.
-// 복원 alg는 역순 + 역토큰 → 현재 각에서 그 delta를 뺀다.
-const best = new Map();
-let tried = 0, colorSorted = 0;
+const vecOf = new Map();   // 경로 alg(문자열) → 각 벡터
+const byVec = new Map();   // 각 벡터 → 최단 경로
+let seedOk = 0, seedFail = 0;
+
 for (const a of POW) for (const b of POW) for (const c of POW) for (const d of POW) for (const e of POW) for (const f of POW) {
   const pow = [a, b, c, d, e, f];
-  const alg = algOf(pow);
-  if (!alg.length) continue;
-  tried++;
-  const st = applyAlg(solvedFacelets(), solvedCenters(), alg.join(' '));
-  // 색상 정렬(도안 ㄱ) 상태만 등록한다: 24개 코너·모서리 facelet이 정위치.
-  // (S2 색상 해 적용 후 남는 잔여 = facelets 정렬 + 중심 각만 섞임.)
-  const NONCENTER = new Set([4, 13, 22, 31, 40, 49]);
-  const sorted = st.facelets.every((v, i) => NONCENTER.has(i) || v === i);
-  if (!sorted) continue;
-  colorSorted++;
-  const delta = st.centers.map((x) => ((x % 360) + 360) % 360);
-  const rec = {
-    delta,
-    fixAlg: alg.map((t) => (t.length === 1 ? t + "'" : t[1] === '2' ? t : t[0])).reverse(),
-    len: alg.length,
-    pieceDiff: pieceDiffOf(st),
-  };
-  const key = delta.join(',');
-  const cur = best.get(key);
-  if (!cur || rec.len < cur.len) best.set(key, rec);
+  if (pow.every((p) => p === 0)) continue;
+  const scramble = pow.flatMap((p, i) => { const t = tok(FACES[i], p); return t ? [t] : []; });
+  const s = applyAlg(solvedFacelets(), solvedCenters(), scramble.join(' '));
+  const colour = solve(s.facelets, s.centers);
+  const made = applyAlg(s.facelets, s.centers, colour.join(' '));
+  const P = scramble.concat(colour);
+  if (!made.facelets.every((v, i) => v === i)) { seedFail++; continue; }
+  const key = keyOf(made.centers);
+  if (key === '0,0,0,0,0,0') { seedOk++; continue; }
+  const chk = applyAlg(made.facelets, made.centers, invAll(P).join(' '));
+  if (!isSolved(chk.facelets, chk.centers)) { seedFail++; continue; }
+  seedOk++;
+  vecOf.set(P.join(' '), key);
+  const cur = byVec.get(key);
+  if (!cur || P.length < cur.length) byVec.set(key, P);
+}
+console.log('seed 경로 검증: 성공', seedOk, '실패', seedFail, '→ 각 벡터', byVec.size, '종');
+
+// ---- 합성 확장: seed 경로를 이어붙여 각 벡터 더하기 ----
+// P1이 정답→정답+c1, P2가 정답→정답+c2 이면
+// P1 ∘ inverse(P1) ∘ P2 = P2 이므로 단순 합성은 "같은 정답 출발점"에서
+// P_full = P1 ∘ inv(P1) ∘ P2와 같다. 실제로는 각 벡터 합만 필요하므로
+// 각 벡터 연산(모듈 360)으로 닫힌 집합을 만들고, 각 벡터마다 경로를 복원한다.
+const seeds = [...byVec.entries()];
+let grew = 0;
+for (let round = 1; round <= 8; round++) {
+  const snapshot = [...byVec.entries()];
+  grew = 0;
+  for (const [k1, p1] of snapshot) {
+    for (const [k2, p2] of seeds) {
+      const sum = addVec(k1, k2);
+      if (parityOf(sum) === 1) continue;      // 홀수 합성 = 54칸 정답과 양립 불가
+      const cand = p1.concat(p2);
+      const cur = byVec.get(sum);
+      if (!cur || cand.length < cur.length) { byVec.set(sum, cand); grew++; }
+    }
+  }
+  let evenCover = 0;
+  for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) for (let c = 0; c < 4; c++)
+    for (let d = 0; d < 4; d++) for (let e = 0; e < 4; e++) for (let f = 0; f < 4; f++) {
+      const v = [a, b, c, d, e, f];
+      if ((a + b + c + d + e + f) % 2) continue;
+      if (byVec.has(v.map((x) => x * 90).join(','))) evenCover++;
+    }
+  console.log('합성 라운드', round, '갱신', grew, '짝수 커버', evenCover, '/ 2048');
+  if (!grew) break;
 }
 
+// ---- 검증: 합성 경로가 실제 각 벡터와 일치 + 완전 풀림 ----
 const table = {};
-for (const [key, rec] of best) table[key] = rec;
-table['0,0,0,0,0,0'] = { delta: [0, 0, 0, 0, 0, 0], fixAlg: [], len: 0, pieceDiff: 0 };
+let verifyOk = 0, verifyFail = 0;
+for (const [key, P] of byVec) {
+  // 경로는 푼 상태에서 시작 → 54칸 정답 + 각 key
+  const made = applyAlg(solvedFacelets(), solvedCenters(), P.join(' '));
+  const ident = made.facelets.every((v, i) => v === i);
+  const gotKey = keyOf(made.centers);
+  const slotOk = CENTER_FACELET.every((p, i) => Math.floor(made.facelets[p] / 9) === i);
+  const restore = invAll(P);
+  const chk = applyAlg(made.facelets, made.centers, restore.join(' '));
+  const solved = isSolved(chk.facelets, chk.centers);
+  if (ident && slotOk && gotKey === key && solved) {
+    verifyOk++;
+    table[key] = { restoreAlg: restore, len: restore.length, makeAlg: P };
+  } else {
+    verifyFail++;
+    if (verifyFail <= 5) console.log('  VERIFY FAIL', key, 'ident=' + ident, 'slot=' + slotOk,
+      'got=' + gotKey, 'solved=' + solved, '| P=' + P.join(' ').slice(0, 60));
+  }
+}
+table['0,0,0,0,0,0'] = { restoreAlg: [], len: 0, makeAlg: [] };
+console.log('경로 검증: 통과', verifyOk, '실패', verifyFail);
 
 const keys = Object.keys(table);
 const lenDist = {};
 for (const k of keys) lenDist[table[k].len] = (lenDist[table[k].len] || 0) + 1;
-const rotCountDist = {};
-for (const k of keys) {
-  const n = table[k].delta.filter((x) => x !== 0).length;
-  rotCountDist['rot' + n] = (rotCountDist['rot' + n] || 0) + 1;
-}
+let even = 0, odd = 0;
+for (const k of keys) { if (parityOf(k) === 0) even++; else odd++; }
+let evenCover = 0;
+for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) for (let c = 0; c < 4; c++)
+  for (let d = 0; d < 4; d++) for (let e = 0; e < 4; e++) for (let f = 0; f < 4; f++) {
+    const v = [a, b, c, d, e, f];
+    if ((a + b + c + d + e + f) % 2) continue;
+    if (table[v.map((x) => x * 90).join(',')]) evenCover++;
+  }
 
-console.log('시도한 face turn 조합:', tried, '(4^6 = 4096)');
-console.log('그중 색상 정렬 상태(facelets 정위치):', colorSorted);
-console.log('생성된 중심 각 벡터:', keys.length, '종 (색상 정렬 도달 가능 벡터 전부)');
-console.log('alg 길이 분포:', JSON.stringify(lenDist));
-console.log('회전 면 수 분포:', JSON.stringify(rotCountDist));
+console.log('\n테이블 키:', keys.length, '종 → 짝수', even, '/ 홀수', odd);
+console.log('짝수 벡터 커버:', evenCover, '/ 2048');
+console.log('restoreAlg 길이 분포:', JSON.stringify(lenDist));
 
 mkdirSync('data', { recursive: true });
 writeFileSync('data/center-orient-table.json', JSON.stringify({
-  generated: 'S3-1',
+  generated: 'S3-1 v7 경로역+합성 (2026-12-29)',
   source: 'scripts/build_center_table.mjs',
-  scope: 'face turn 18종(U,R,F,D,L,B + \' + 2) 전용. 슬라이스·통째회전은 중심 자리 순환을 만들어 S2 색상 정렬과 양립하지 않는다.',
-  keyFormat: 'centers[6] = [U,R,F,D,L,B] 면 정면에서 본 시계 각(0/90/180/270)',
-  valueFormat: 'delta = 난상태의 각 벡터, fixAlg = 그것을 0으로 되돌리는 alg(최소길이)',
+  keyFormat: 'centers[6] = [U,R,F,D,L,B] 면 정면 시계 각(0/90/180/270). 54칸 정답 상태에서 실측 잔여.',
+  valueFormat: 'restoreAlg = 54칸 정답+키 각 상태에 적용하면 완전 풀림. makeAlg = 그 상태를 만드는 alg.',
+  method: 'restoreAlg = inverse(P). P = scramble + min2phase 색상 해 (정답→정답+잔여각). seed 경로의 각 벡터를 더해 2048종 확장.',
+  reachability: '잔여 각 합은 짝수만 관측. 홀수 2048종은 54칸 정답과 양립 불가.',
   total: keys.length,
-  colorSortedCombinations: colorSorted,
-  reachabilityNote: 'facelets 정렬 상태에서 도달 가능한 중심 각 벡터는 면별 각 합이 짝수인 2048종뿐이다' +
-    ' (U2 면이 코너 4·모서리 4를 2-사이클 8개 = 짝수 순열로 섞고, 중심은 1-사이클 6개(홀수)이므로' +
-    ' 정위치로 되돌리려면 중심 홀수 회전이 2개 이상 필요 → 각 합 짝수).' +
-    ' 합이 홀수인 2048종은 facelets를 섞이지 않게 만드는 이동이 없어 unreachable.',
-  lengthDistribution: lenDist,
-  rotatedFacesDistribution: rotCountDist,
-  notes: [
-    '조각 2~3개만 변화하는 commutator는 3×3에 존재하지 않는다 (물리 법칙 3종 위반, 실측 0종).',
-    '따라서 1차 후처리 대상은 중심 그림 회전 6개이며, face turn 상태로면 면 내 순서는 항상 정렬된다.',
-  ],
+  parityOfKeys: { even, odd },
+  evenVectorCover: evenCover,
+  restoreAlgLengthDistribution: lenDist,
   table,
 }, null, 2), 'utf8');
 console.log('저장: data/center-orient-table.json');

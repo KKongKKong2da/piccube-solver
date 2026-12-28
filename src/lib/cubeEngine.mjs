@@ -156,4 +156,25 @@ export function randomMoves(n, rng = Math.random) {
 export const isSolved = (facelets, centers) =>
   facelets.every((v, i) => v === i) && centers.every((v) => v % 360 === 0);
 
+// 54칸 정답(칸 p = 조각 p) 여부. 중심 그림 회전각은 보지 않는다 (S2 판정 기준).
+export const isFaceletsSolved = (facelets) => facelets.every((v, i) => v === i);
+
+// 중심 캡 수동 정렬 (그림큐브 후처리의 물리 조작, PLAN §3-개정2)
+//   그림큐브의 중심 캡은 손으로 돌릴 수 있다. 캡을 돌리면
+//   - 그 면 중심 스티커의 그림 각도만 바뀐다 (면 정면 시계 각 → 0).
+//   - 조각 자리(facelets)는 전혀 움직이지 않는다.
+//   그래서 54칸 정답 상태에서 6개 캡을 정렬하면 완전 풀림이다.
+//   이 함수는 "사용자가 캡을 정렬했다"를 시뮬레이터에 반영하는 정본이며,
+//   facelets는 그대로 두고 centers만 0으로 돌린다.
+export function centerCapTwist(facelets, centers) {
+  if (!isFaceletsSolved(facelets)) {
+    throw new Error('centerCapTwist requires 54-cell solved facelets');
+  }
+  centers.forEach((a) => {
+    const x = ((a % 360) + 360) % 360;
+    if (x % 90 !== 0) throw new Error('centerCapTwist non-90 angle ' + a);
+  });
+  return { facelets: facelets.slice(), centers: [0, 0, 0, 0, 0, 0] };
+}
+
 export { Cube };

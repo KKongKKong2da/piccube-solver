@@ -1,18 +1,20 @@
 import Head from 'next/head';
+import { useRouter } from 'next/router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   applyMove, randomMoves, inverseTokens, isSolved, solvedFacelets, solvedCenters,
 } from '../src/lib/cubeEngine.mjs';
-import { solve } from '../src/lib/solver.mjs';
-import {
-  netCells, BUTTON_MOVES, markDesignA, markDesignB, ROT_MARK, arrowForRotation,
+import { fullSolve, formatAlg } from '../src/lib/postProcess.mjs';
+import { netCells, BUTTON_MOVES, markDesignA, markDesignB, ROT_MARK, arrowForRotation,
 } from '../src/lib/net.mjs';
 import { saveState, loadState } from '../src/lib/storage.mjs';
+import { setCenterTable, hasCenterTable } from '../src/lib/centerTable.mjs';
 
 const FACE_INDEX = { U: 0, R: 1, F: 2, D: 3, L: 4, B: 5 };
 const getStorage = () => (typeof window === 'undefined' ? null : window.localStorage);
 
 export default function Home() {
+  const router = useRouter();
   const [facelets, setFacelets] = useState(solvedFacelets);
   const [centers, setCenters] = useState(solvedCenters);
   const [lastAlg, setLastAlg] = useState('');
@@ -22,6 +24,15 @@ export default function Home() {
   const [solution, setSolution] = useState(null);
   const [solveError, setSolveError] = useState('');
   const hydrated = useRef(false);
+  const [tableReady, setTableReady] = useState(false);
+
+  useEffect(() => {
+    // S3-1 테이블 적재 (public 사본 fetch). GitHub Pages 하위 경로 배포 대응으로 basePath 사용.
+    fetch(router.basePath + '/center-orient-table.json')
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error('http ' + r.status))))
+      .then((json) => setTableReady(setCenterTable(json) === 512))
+      .catch(() => setTableReady(false));
+  }, [router.basePath]);
 
   useEffect(() => {
     if (hydrated.current) return;
@@ -47,9 +58,14 @@ export default function Home() {
   }, []);
 
   const doSolve = useCallback(() => {
+    if (!hasCenterTable()) {
+      setSolution(null);
+      setSolveError('중심 테이블 미적재: 테이블을 불러올 때까지 잠시 후 다시 시도하세요.');
+      return;
+    }
     try {
-      const moves = solve(facelets, centers);
-      setSolution(moves);
+      const res = fullSolve(facelets, centers);
+      setSolution(res);
       setSolveError('');
     } catch (e) {
       setSolution(null);
@@ -136,19 +152,21 @@ export default function Home() {
             </div>
 
             <div className="solve">
-              <button className="solve-btn" onClick={doSolve}>풀기</button>
+              <button className="solve-btn" onClick={doSolve} disabled={!tableReady}>
+                {tableReady ? '풀기' : '풀기 (테이블 로딩…)'}
+              </button>
               {solution && (
-                <p className="alg">
-                  해 {solution.length}수: {solution.join(' ')}
-                </p>
+                <div className="solution">
+                  <p className="alg">
+                    ① 색상 해 {solution.colour.length}수: {formatAlg(solution.colour)}
+                  </p>
+                  <p className="note">
+                    이 해를 순서대로 돌리면 54칸 정답입니다 (총 {solution.colour.length}수).
+                  </p>
+                  <CenterGuide restore={solution.restore} />
+                </div>
               )}
               {solveError && <p className="alg error">오류: {solveError}</p>}
-              {solution && (
-                <p className="note">
-                  총 이동 수 {solution.length}. 이 해는 색상 정렬(도안 ㄱ)까지이며,
-                  중심 그림 회전은 S3 후처리가 복원한다.
-                </p>
-              )}
             </div>
 
             <p className="alg">최근: {shownAlg || '(없음)'}</p>
@@ -157,6 +175,34 @@ export default function Home() {
         </div>
       </main>
     </>
+  );
+}
+
+function CenterGuide({ restore }) {
+  const need = restore.perFace.filter((p) => p.angle !== 0);
+  if (!need.length) {
+    return <p className="note">② 중심 그림: 회전 없음. 색상 해만으로 완전히 풀립니다.</p>;
+  }
+  return (
+    <div className="center-guide">
+      <p className="note">
+        ② 중심 그림 복원: 아래 면의 중심 캡을 반시계로 합계 {restore.twistSum}도
+        돌리면 완전히 풀립니다.
+      </p>
+      <ul>
+        {need.map((p) => (
+          <li key={p.face}>
+            면 <b>{p.face}</b> 현재 {p.angle}도 → 캡을 {p.capTwist}도 되돌림
+          </li>
+        ))}
+      </ul>
+      {restore.faceAlg && (
+        <p className="alg">
+          (선택) 면 회전으로만 돌리기: {formatAlg(restore.faceAlg)}
+          {'  → 이 이동 후 색상 해를 한 번 더 돌립니다.'}
+        </p>
+      )}
+    </div>
   );
 }
 
