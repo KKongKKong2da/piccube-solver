@@ -4,8 +4,8 @@ const dir = 'C:/Users/PRINCESS-PC/Documents/piccube-solver';
 let fails = 0;
 const fail = (m) => { fails++; console.log('FAIL ' + m); };
 
-const htmlPath = dir + '/out/index.html';
-if (!existsSync(htmlPath)) { fail('out/index.html missing (next build output: export)'); }
+const htmlPath = dir + '/out/practice.html';
+if (!existsSync(htmlPath)) { fail('out/practice.html missing (S1 연습기 화면, next build export)'); }
 else {
   const html = readFileSync(htmlPath, 'utf8');
   // 54칸 마크: 도안 ㄴ의 1~54가 정적 HTML에 그려졌는가 (SSR 정적 마크)

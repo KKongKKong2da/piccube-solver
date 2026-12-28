@@ -52,6 +52,18 @@ export const EDGE_FACELETS = [
   [23, 12], [21, 41], [50, 39], [48, 14],
 ];
 
+// facelet p의 종류: 0 중심, 1 코너, 2 모서리 (조각 기하 정본)
+export const KIND_OF = new Array(54).fill(-1);
+CENTER_FACELET.forEach((p) => { KIND_OF[p] = 0; });
+CORNER_FACELETS.flat().forEach((p) => { KIND_OF[p] = 1; });
+EDGE_FACELETS.flat().forEach((p) => { KIND_OF[p] = 2; });
+
+// 조각 번호 q가 푼 상태에서 속한 코너/모서리 인덱스 (종류 테이블과 동일 기하)
+export const CORNER_OF = new Array(54).fill(-1);
+CORNER_FACELETS.forEach((c, i) => c.forEach((p) => { CORNER_OF[p] = i; }));
+export const EDGE_OF = new Array(54).fill(-1);
+EDGE_FACELETS.forEach((c, i) => c.forEach((p) => { EDGE_OF[p] = i; }));
+
 const MOVE_CACHE = new Map();
 
 // 정본: 이동 하나의 facelet permutation (칸 p ← 이동 전 칸 perm[p]).

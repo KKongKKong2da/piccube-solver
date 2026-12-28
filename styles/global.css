@@ -49,3 +49,22 @@ button:disabled { opacity: 0.4; cursor: default; }
 .design .on { background: #2f6f4f; border-color: #4b9a72; }
 .alg { font-size: 12px; color: #b9c7d0; word-break: break-all; margin: 0; }
 .note { font-size: 12px; color: #7f92a0; margin: 0; }
+
+/* S4 입력·풀이 화면 */
+.nets { display: flex; gap: 24px; flex-wrap: wrap; }
+.nets h2 { font-size: 14px; margin: 0 0 8px; color: #b9c7d0; }
+.tabs { display: flex; gap: 8px; margin: 12px 0 18px; }
+.tabs .on { background: #2f6f4f; border-color: #4b9a72; }
+.cell { cursor: pointer; }
+.cell.blank { cursor: default; }
+.cell.bad { outline: 3px solid #ff5a5a; outline-offset: -3px; }
+.cell.picked { outline: 3px solid #7fd8ff; outline-offset: -3px; }
+.violations { margin: 0; padding-left: 18px; font-size: 12px; color: #ffb4b4; }
+.violations li { margin: 2px 0; }
+.centers { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13px; }
+.centers button { font-size: 12px; padding: 6px 8px; }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.solve-btn { background: #2f6f4f; border-color: #4b9a72; font-weight: 700; }
+.center-guide { border: 1px solid #33454f; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 6px; }
+.center-guide ul { margin: 0; padding-left: 18px; font-size: 13px; }
+.error { color: #ff8a8a; }
