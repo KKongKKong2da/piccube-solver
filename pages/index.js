@@ -1,0 +1,161 @@
+import Head from 'next/head';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  applyMove, randomMoves, inverseTokens, isSolved, solvedFacelets, solvedCenters,
+} from '../src/lib/cubeEngine.mjs';
+import {
+  netCells, BUTTON_MOVES, markDesignA, markDesignB, ROT_MARK, arrowForRotation,
+} from '../src/lib/net.mjs';
+import { saveState, loadState } from '../src/lib/storage.mjs';
+
+const FACE_INDEX = { U: 0, R: 1, F: 2, D: 3, L: 4, B: 5 };
+const getStorage = () => (typeof window === 'undefined' ? null : window.localStorage);
+
+export default function Home() {
+  const [facelets, setFacelets] = useState(solvedFacelets);
+  const [centers, setCenters] = useState(solvedCenters);
+  const [lastAlg, setLastAlg] = useState('');
+  const [scrambleCount, setScrambleCount] = useState(10);
+  const [design, setDesign] = useState('B');
+  const [restored, setRestored] = useState(false);
+  const hydrated = useRef(false);
+
+  useEffect(() => {
+    if (hydrated.current) return;
+    hydrated.current = true;
+    const storage = getStorage();
+    if (!storage) return;
+    const saved = loadState(storage);
+    if (saved) {
+      setFacelets(saved.facelets);
+      setCenters(saved.centers);
+      setRestored(true);
+    }
+  }, []);
+
+  const commit = useCallback((nf, nc, label) => {
+    setFacelets(nf);
+    setCenters(nc);
+    setLastAlg(label);
+    const storage = getStorage();
+    if (storage) saveState(storage, nf, nc);
+  }, []);
+
+  const pressMove = useCallback((token) => {
+    const next = applyMove(facelets, centers, token);
+    commit(next.facelets, next.centers, token);
+  }, [facelets, centers, commit]);
+
+  const scramble = useCallback(() => {
+    const n = Math.max(1, Math.min(100, Number(scrambleCount) || 10));
+    const moves = randomMoves(n);
+    let st = { facelets: facelets.slice(), centers: centers.slice() };
+    for (const t of moves) st = applyMove(st.facelets, st.centers, t);
+    commit(st.facelets, st.centers, '@SCR ' + moves.join(' '));
+  }, [facelets, centers, scrambleCount, commit]);
+
+  const unscramble = useCallback(() => {
+    if (!lastAlg.startsWith('@SCR ')) return;
+    const parts = lastAlg.slice(5).trim().split(/\s+/).filter(Boolean);
+    const inv = inverseTokens(parts);
+    let st = { facelets: facelets.slice(), centers: centers.slice() };
+    for (const t of inv) st = applyMove(st.facelets, st.centers, t);
+    commit(st.facelets, st.centers, '되돌리기 ' + inv.join(' '));
+  }, [facelets, centers, lastAlg, commit]);
+
+  const reset = useCallback(() => commit(solvedFacelets(), solvedCenters(), '초기화'), [commit]);
+
+  const solved = useMemo(() => isSolved(facelets, centers), [facelets, centers]);
+  const shownAlg = lastAlg.startsWith('@SCR ') ? lastAlg.slice(5) : lastAlg;
+
+  return (
+    <>
+      <Head>
+        <title>PicCube Solver S1 (연습기)</title>
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+      </Head>
+      <main className="page">
+        <h1>PicCube Solver — S1 뼈대 (연습기)</h1>
+        <p className="hint">십자가 전개도 1 / 2345 / 6 (중심 F). 칸 숫자는 조각 번호 1~54.</p>
+
+        <div className="layout">
+          <Net facelets={facelets} centers={centers} design={design} />
+          <section className="panel">
+            <div className="status">
+              <span className={solved ? 'badge solved' : 'badge scrambled'}>
+                {solved ? '푼 상태' : '섞임'}
+              </span>
+              <span className="restored">{restored ? '저장에서 복구' : '신규'}</span>
+            </div>
+
+            <div className="moves">
+              {BUTTON_MOVES.map((t) => (
+                <button key={t} className="move" onClick={() => pressMove(t)}>{t}</button>
+              ))}
+            </div>
+
+            <div className="scramble">
+              <label>
+                랜덤 N수
+                <input
+                  type="number" min="1" max="100" value={scrambleCount}
+                  onChange={(e) => setScrambleCount(e.target.value)}
+                />
+              </label>
+              <button onClick={scramble}>섞기</button>
+              <button onClick={unscramble} disabled={!lastAlg.startsWith('@SCR ')}>
+                되돌리기
+              </button>
+              <button onClick={reset}>초기화</button>
+            </div>
+
+            <div className="design">
+              도안
+              <button className={design === 'B' ? 'on' : ''} onClick={() => setDesign('B')}>
+                ㄴ 숫자+화살표
+              </button>
+              <button className={design === 'A' ? 'on' : ''} onClick={() => setDesign('A')}>
+                ㄱ 면당 표식
+              </button>
+            </div>
+
+            <p className="alg">최근: {shownAlg || '(없음)'}</p>
+            <p className="note">localStorage 자동 저장, 새로고침 시 복구. 솔버·입력화면·이미지 없음.</p>
+          </section>
+        </div>
+      </main>
+    </>
+  );
+}
+
+function Net({ facelets, centers, design }) {
+  const rows = netCells();
+  return (
+    <div className="net">
+      {rows.map((row, ri) => (
+        <div key={ri} className="netrow">
+          {row.map((c, ci) => {
+            if (!c) return <div key={ci} className="cell blank" />;
+            const isCenter = c.cell === 4;
+            const rot = centers[FACE_INDEX[c.face]];
+            const mark = design === 'B'
+              ? (isCenter ? arrowForRotation(rot) : markDesignB(facelets[c.idx], false))
+              : markDesignA(facelets[c.idx]);
+            return (
+              <div
+                key={c.face + '-' + c.cell}
+                className={'cell face' + c.face + (isCenter ? ' center' : '')}
+                title={'facelet ' + c.idx + ' 조각 ' + facelets[c.idx]}
+              >
+                <span className="mark">{mark}</span>
+                {isCenter && design === 'A' && rot !== 0 ? (
+                  <span className="rot">{ROT_MARK[rot]}</span>
+                ) : null}
+              </div>
+            );
+          })}
+        </div>
+      ))}
+    </div>
+  );
+}

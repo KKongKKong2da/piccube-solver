@@ -1,0 +1,51 @@
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: -apple-system, "Segoe UI", "Malgun Gothic", sans-serif;
+  background: #101418;
+  color: #e8eef2;
+}
+.page { padding: 20px 24px 40px; }
+h1 { font-size: 20px; margin: 0 0 4px; }
+.hint { color: #9ab; font-size: 13px; margin: 0 0 16px; }
+
+.layout { display: flex; gap: 28px; flex-wrap: wrap; align-items: flex-start; }
+
+.net { display: grid; gap: 4px; }
+.netrow0, .netrow2 { justify-content: 200px; }
+.netrow { display: flex; gap: 4px; }
+.cell {
+  width: 44px; height: 44px; border-radius: 6px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 15px; font-weight: 600; color: #101418;
+  position: relative; user-select: none;
+}
+.faceU { background: #f4d35e; }
+.faceR { background: #ee9652; }
+.faceF { background: #5ea9f4; }
+.faceD { background: #b8e06b; }
+.faceL { background: #c678dd; }
+.faceB { background: #e5699a; }
+.cell.center { outline: 2px solid #10141844; }
+.cell .rot { position: absolute; right: 3px; bottom: 1px; font-size: 12px; }
+
+.panel { display: flex; flex-direction: column; gap: 12px; min-width: 320px; }
+.status { display: flex; gap: 10px; align-items: center; }
+.badge { padding: 4px 10px; border-radius: 999px; font-size: 13px; }
+.badge.solved { background: #1f7a3f; color: #eafff0; }
+.badge.scrambled { background: #7a431f; color: #ffefdf; }
+.restored { color: #9ab; font-size: 12px; }
+
+.moves { display: grid; grid-template-columns: repeat(9, 44px); gap: 6px; }
+button {
+  background: #223038; color: #e8eef2; border: 1px solid #33454f;
+  border-radius: 6px; padding: 8px 10px; font-size: 14px; cursor: pointer;
+}
+button:hover:not(:disabled) { background: #2c3d47; }
+button:disabled { opacity: 0.4; cursor: default; }
+.move { height: 36px; }
+.scramble, .design { display: flex; gap: 8px; align-items: center; font-size: 13px; }
+.scramble input { width: 56px; background: #101418; border: 1px solid #33454f; color: #e8eef2; border-radius: 6px; padding: 6px; }
+.design .on { background: #2f6f4f; border-color: #4b9a72; }
+.alg { font-size: 12px; color: #b9c7d0; word-break: break-all; margin: 0; }
+.note { font-size: 12px; color: #7f92a0; margin: 0; }
