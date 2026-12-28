@@ -18,7 +18,16 @@
 //   S3-1 후처리 테이블 단계에서 정의·검증한다 (그 단계 전용 기능).
 //   applyCenterMove는 슬라이스·통째 회전을 받으면 에러로 막는다.
 
+// 중심 회전 (S3-1 확정, A안)
+//   중심 스티커 자리 순열은 위 movePermutation이 이미担う (cubejs center).
+//   중심 그림 회전각(centers[면])는 centerRot.mjs의 절대 3D 방향 모델이 정본.
+//   검증: scripts/verify_center_model.mjs (face turn 18종 / slice 축 정면 무관 /
+//         경로 무관성 9종 / 왕복 1000회) ALL PASS.
+//   슬라이스는 facelets의 중심 facelet 6칸에 자리 순환이 기록되고,
+//   centers[]는 면 자리별 그림각을 담는다.
+
 import Cube from 'cubejs';
+import { solvedCenterVecs, applyCenterMove, centersToAngles } from './centerRot.mjs';
 
 export const FACES = ['U', 'R', 'F', 'D', 'L', 'B'];
 export const faceIndex = (letter) => FACES.indexOf(letter);
@@ -87,19 +96,34 @@ export function applyMove(facelets, centers, token) {
   const perm = movePermutation(token);
   const nextFacelets = new Array(54);
   for (let p = 0; p < 54; p++) nextFacelets[p] = facelets[perm[p]];
-  const nextCenters = centers.slice();
-  if (FACES.includes(token[0])) {
-    // face turn: 자기 면 중심 그림만 시계 90도 * power
-    const i = faceIndex(token[0]);
-    nextCenters[i] = (nextCenters[i] + 90 * tokenPower(token)) % 360;
-  } else if (BASIC_TOKENS.has(token)) {
-    // 없음 (FACES의 파생만 basic)
-  } else {
-    throw new Error(
-      'center rotation for slice/whole is not defined before S3: ' + token
-    );
-  }
+  // 중심 그림각: centerRot 모델(절대 3D 방향)을 centers 배열로 매핑한다.
+  // centerRot의 "면 자리 i의 그림각" == centers[i] (면 자리 기준).
+  const nextCenters = centerRotToCenters(token, centers);
   return { facelets: nextFacelets, centers: nextCenters };
+}
+
+// facelets 중심칸(6개)이 중심 스티커 자리 순열을 담고, centers가 그림각을 담는다.
+// centerRot 모델은 (자리, 절대방향) 상태로 동작하므로, 현재 centers를
+// "면 자리별 각" 상태로 복원해 이동을 적용하고 새 각을 받아온다.
+const CENTER_ROT_CACHE = new Map();
+function centerRotToCenters(token, centers) {
+  // 이동 단독 효과: 정렬 상태에서 토큰 적용 시의 면 자리별 각 (토큰별 고정)
+  let delta = CENTER_ROT_CACHE.get(token);
+  if (!delta) {
+    delta = centersToAngles(applyCenterMove(solvedCenterVecs(), token));
+    CENTER_ROT_CACHE.set(token, delta);
+  }
+  // 중심 자리 순열 (cubejs center)과 합산
+  const perm = movePermutation(token);
+  const out = centers.slice();
+  for (let i = 0; i < 6; i++) {
+    // 칸 i(중심)에 오는 facelet = perm[CENTER_FACELET[i]].
+    // 그 facelet은 "이동 전 칸 c"에 있던 조각(원면 c)이고,
+    // 그 조각은 이동 전 면 자리 c에 있었다 → 각도는 centers[c].
+    const c = Math.floor(perm[CENTER_FACELET[i]] / 9); // 원면 index = 이동 전 자리
+    out[i] = (centers[c] + delta[i]) % 360;
+  }
+  return out;
 }
 
 // 정본: 알고리즘 문자열 적용
