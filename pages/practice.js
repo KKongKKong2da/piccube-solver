@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   applyMove, randomMoves, inverseTokens, isSolved, solvedFacelets, solvedCenters,
 } from '../src/lib/cubeEngine.mjs';
+import { pieceRenderRots } from '../src/lib/pieceModel.mjs';
 import { fullSolve, formatAlg } from '../src/lib/postProcess.mjs';
 import { netCells, BUTTON_MOVES, markDesignA, markDesignB, ROT_MARK, arrowForRotation,
 } from '../src/lib/net.mjs';
@@ -208,6 +209,8 @@ function CenterGuide({ restore }) {
 
 function Net({ facelets, centers, design }) {
   const rows = netCells();
+  // S6: 54칸 전부의 사진 회전각 (조각 48칸 = 배치에서 결정, 중심 6칸 = centers 정본)
+  const rots = pieceRenderRots(facelets);
   return (
     <div className="net">
       {rows.map((row, ri) => (
@@ -217,15 +220,17 @@ function Net({ facelets, centers, design }) {
             const isCenter = c.cell === 4;
             const rot = centers[FACE_INDEX[c.face]];
             const mark = design === 'B'
-              ? (isCenter ? arrowForRotation(rot) : markDesignB(facelets[c.idx], false))
+              ? (isCenter ? '\u2b06' : markDesignB(facelets[c.idx], false))
               : markDesignA(facelets[c.idx]);
+            // 중심 칸은 캡 각(centers), 조각 칸은 사진 각(rots)만큼 마크를 돌린다
+            const angle = isCenter ? rot : rots[c.idx];
             return (
               <div
                 key={c.face + '-' + c.cell}
                 className={'cell face' + c.face + (isCenter ? ' center' : '')}
-                title={'facelet ' + c.idx + ' 조각 ' + facelets[c.idx]}
+                title={'facelet ' + c.idx + ' 조각 ' + facelets[c.idx] + ' 회전 ' + angle + '도'}
               >
-                <span className="mark">{mark}</span>
+                <span className="mark" style={{ transform: 'rotate(' + angle + 'deg)' }}>{mark}</span>
                 {isCenter && design === 'A' && rot !== 0 ? (
                   <span className="rot">{ROT_MARK[rot]}</span>
                 ) : null}

@@ -40,29 +40,11 @@ export const solvedCenters = () => [0, 0, 0, 0, 0, 0];
 // facelet 0..53의 기준 색 (푼 상태에서 칸 p의 색) — 기준 큐브 asString에서 파생.
 export const BASE_COLOR = new Cube().asString().split('');
 
-// cubejs lib/cube.js의 centerFacelet / cornerFacelet / edgeFacelet 값.
-export const CENTER_FACELET = [4, 13, 22, 31, 40, 49];
-export const CORNER_FACELETS = [
-  [8, 9, 20], [6, 18, 38], [0, 36, 47], [2, 45, 11],
-  [29, 26, 15], [27, 44, 24], [33, 53, 42], [35, 17, 51],
-];
-export const EDGE_FACELETS = [
-  [5, 10], [7, 19], [3, 37], [1, 46],
-  [32, 16], [28, 25], [30, 43], [34, 52],
-  [23, 12], [21, 41], [50, 39], [48, 14],
-];
-
-// facelet p의 종류: 0 중심, 1 코너, 2 모서리 (조각 기하 정본)
-export const KIND_OF = new Array(54).fill(-1);
-CENTER_FACELET.forEach((p) => { KIND_OF[p] = 0; });
-CORNER_FACELETS.flat().forEach((p) => { KIND_OF[p] = 1; });
-EDGE_FACELETS.flat().forEach((p) => { KIND_OF[p] = 2; });
-
-// 조각 번호 q가 푼 상태에서 속한 코너/모서리 인덱스 (종류 테이블과 동일 기하)
-export const CORNER_OF = new Array(54).fill(-1);
-CORNER_FACELETS.forEach((c, i) => c.forEach((p) => { CORNER_OF[p] = i; }));
-export const EDGE_OF = new Array(54).fill(-1);
-EDGE_FACELETS.forEach((c, i) => c.forEach((p) => { EDGE_OF[p] = i; }));
+// cubejs lib/cube.js의 centerFacelet / cornerFacelet / edgeFacelet 값 → geom3d.mjs 정본으로 이전
+//   (규칙 4: 조각 기하 정의는 geom3d 1곳. 재수출로 기존 앱 import 경로 유지)
+export { CENTER_FACELET, CORNER_FACELETS, EDGE_FACELETS, KIND_OF, CORNER_OF, EDGE_OF } from './geom3d.mjs';
+import { CENTER_FACELET, CORNER_FACELETS, EDGE_FACELETS, KIND_OF, CORNER_OF, EDGE_OF } from './geom3d.mjs';
+void [CENTER_FACELET, CORNER_FACELETS, EDGE_FACELETS, KIND_OF, CORNER_OF, EDGE_OF];
 
 const MOVE_CACHE = new Map();
 
@@ -180,7 +162,13 @@ export const isFaceletsSolved = (facelets) => facelets.every((v, i) => v === i);
 //   렌더 회전각 = 코너 ori*120°(3방향), 모서리 ori*180°(정방향/뒤집힘),
 //   중심 facelet은 0 (그 면 중심 캡 각은 centers[6]가 따로 담당).
 //   이 계산은 이동 시뮬레이터와 무관한 순수 함수다: facelets 54칸만 입력받는다.
-export function pieceRotAt(facelets, p) {
+// 조각 그림 회전각 (S6: 54칸 전부 사진 회전 0/90/180/270)
+//   계산 정본은 pieceModel.mjs (cubie 단위 방향 + 전개도 90도 매핑).
+//   앱·검증은 pieceModel.mjs를 직접 import한다 (centerModel과 같은 패턴,
+//   순환 import 방지를 위해 cubeEngine에서는 재수출하지 않는다).
+
+// (폐기) 코너 꼬임*120 / 모서리 뒤집힘*180 규약의 각 계산 — S6에서 90단위 54칸 규약으로 대체.
+export function legacyCubieTwist(facelets, p) {
   const q = facelets[p];
   const kind = KIND_OF[p];
   if (kind === 0) return 0;
@@ -189,19 +177,15 @@ export function pieceRotAt(facelets, p) {
     const j = CORNER_OF[q];
     const n = CORNER_FACELETS[i].indexOf(p);
     const m = CORNER_FACELETS[j].indexOf(q);
-    if (n < 0 || m < 0) throw new Error('pieceRotAt: not a corner facelet ' + p);
+    if (n < 0 || m < 0) throw new Error('legacyCubieTwist: not a corner facelet ' + p);
     return (((n - m) % 3) + 3) % 3 * 120;
   }
   const i = EDGE_OF[p];
   const j = EDGE_OF[q];
   const n = EDGE_FACELETS[i].indexOf(p);
   const m = EDGE_FACELETS[j].indexOf(q);
-  if (n < 0 || m < 0) throw new Error('pieceRotAt: not an edge facelet ' + p);
+  if (n < 0 || m < 0) throw new Error('legacyCubieTwist: not an edge facelet ' + p);
   return (((n - m) % 2) + 2) % 2 * 180;
-}
-
-export function pieceRots(facelets) {
-  return facelets.map((_, p) => pieceRotAt(facelets, p));
 }
 
 // 중심 캡 수동 정렬 (그림큐브 후처리의 물리 조작, PLAN §3-개정2)

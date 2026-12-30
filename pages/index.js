@@ -18,6 +18,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   applyMove, solvedFacelets, solvedCenters, isFaceletsSolved,
 } from '../src/lib/cubeEngine.mjs';
+import { pieceRenderRots } from '../src/lib/pieceModel.mjs';
 import { fullSolve, formatAlg } from '../src/lib/postProcess.mjs';
 import { validateInput } from '../src/lib/input.mjs';
 import { netCells, arrowForRotation } from '../src/lib/net.mjs';
@@ -141,6 +142,8 @@ export default function App() {
   }, [solution, verdict.facelets, centerAngles]);
 
   const stepState = steps ? steps[Math.min(step, steps.length - 1)] : null;
+  // S6: 단계별 조각 사진 각 (조각 48칸 = 배치 결정, 중심 6칸은 centers 정본)
+  const stepRots = stepState ? pieceRenderRots(stepState.facelets) : null;
   const atEnd = stepState ? isFaceletsSolved(stepState.facelets) : false;
   const centerGuide = solution ? solution.restore : null;
   const fullySolvedByEyes = centerGuide ? centerGuide.perFace.every((p) => p.angle === 0) : false;
@@ -234,8 +237,11 @@ export default function App() {
               <h2>단계 {step} / {solution.colour.length}</h2>
               <Net cells={netCells()}
                 label={(c) => (c.cell === 4
-                  ? arrowForRotation(stepState.centers[FACE_INDEX[c.face]])
-                  : String(stepState.facelets[c.idx] + 1))} />
+                  ? '\u2b06'
+                  : String(stepState.facelets[c.idx] + 1))}
+                angleFn={(c) => (c.cell === 4
+                  ? stepState.centers[FACE_INDEX[c.face]]
+                  : stepRots[c.idx])} />
             </div>
             <section className="panel">
               <p className="alg">공식 ({solution.colour.length}수): {formatAlg(solution.colour)}</p>
@@ -285,7 +291,7 @@ export default function App() {
   );
 }
 
-function Net({ cells, label, onPick, pickedSet, violations }) {
+function Net({ cells, label, angleFn, onPick, pickedSet, violations }) {
   return (
     <div className="net">
       {cells.map((row, ri) => (
@@ -295,14 +301,15 @@ function Net({ cells, label, onPick, pickedSet, violations }) {
             const isCenter = c.cell === 4;
             const bad = violations && violations.has(c.idx);
             const pickedHere = pickedSet && pickedSet.has(c.idx);
+            const angle = angleFn ? angleFn(c) : 0;
             return (
               <div
                 key={c.face + '-' + c.cell}
                 className={'cell face' + c.face + (isCenter ? ' center' : '') +
                   (bad ? ' bad' : '') + (pickedHere ? ' picked' : '')}
                 onClick={onPick ? () => onPick(c.idx) : undefined}
-                title={'칸 ' + (c.idx + 1)}>
-                <span className="mark">{label(c)}</span>
+                title={'칸 ' + (c.idx + 1) + (angle ? ' 회전 ' + angle + '도' : '')}>
+                <span className="mark" style={angle ? { transform: 'rotate(' + angle + 'deg)' } : undefined}>{label(c)}</span>
               </div>
             );
           })}

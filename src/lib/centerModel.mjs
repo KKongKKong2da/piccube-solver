@@ -27,9 +27,12 @@
 
 export { FACES, faceIndexOf, FACE_NORMAL, FACE_UP, TOKEN_AXIS, AXIS_FACE, tokenPower, faceAngle, dot, cross, V } from './geom3d.mjs';
 import {
-  FACES, FACE_NORMAL, FACE_UP, TOKEN_AXIS, AXIS_FACE, tokenPower,
-  dot, cross, AXIS, rot90of,
+  FACES, FACE_NORMAL, FACE_UP_ANGLE, TOKEN_AXIS, AXIS_FACE, tokenPower,
+  dot, cross, AXIS, rot90of, faceAngle,
 } from './geom3d.mjs';
+
+// 사진 0도 기준선 = 전개도 칸 표의 FACE_UP가 아니라 각도 표(FACE_UP_ANGLE).
+const FACE_UP = FACE_UP_ANGLE;
 
 // 상태 스티커 배열: index = 스티커 원면 (정렬 시 자리와 동일), {slot, up}
 export const solvedCenterStickers = () =>

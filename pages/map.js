@@ -81,7 +81,7 @@ export default function MapEditor() {
                         (picked === c.idx ? ' picked' : '')}
                       onClick={() => tap(c.idx)}
                       title={'칸 ' + (c.idx + 1) + ' 조각 ' + (piece + 1) + ' 회전 ' + deg}>
-                      <span className="mark">{String(piece + 1)}</span>
+                      <span className="mark" style={{ transform: 'rotate(' + deg + 'deg)' }}>{String(piece + 1)}</span>
                       {deg !== 0 && <span className="rot">{arrowForRotation(deg)}</span>}
                     </div>
                   );

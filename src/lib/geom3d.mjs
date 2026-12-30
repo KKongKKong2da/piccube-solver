@@ -22,15 +22,34 @@ export const FACE_NORMAL = {
   D: V(0, -1, 0), L: V(-1, 0, 0), B: V(0, 0, -1),
 };
 
-// 전개도(십자가 1/2345/6, 중심 F)에서 면을 정면에 놓았을 때의 "위쪽"
+// 전개도(십자가 1/2345/6, 중심 F) 규약 — 칸 표와 각도 표
+//
+// [칸 표] FACE_UP·FACE_RIGHT = 전개도 칸 (face, cell) ↔ 3D cubie 좌표 대응.
+//   확정 근거 (전부 전수 실측):
+//   ① 칸 p의 cubie 좌표 종류가 KIND_OF[p]와 일치 (코너 칸 4·모서리 칸 4·중심 칸 1).
+//      전개도 격자는 면 법선 기준으로 항상 (0,0)(0,2)(2,0)(2,2)=코너, (0,1)(1,0)(1,2)(2,1)=
+//      모서리, (1,1)=중심이고, 이는 4^6 후보 전부에서 자동 성립 (실측 _out/final2.txt).
+//   ② 격자 자기일관성 FACE_RIGHT == cross(FACE_UP, FACE_NORMAL) (파일 하단 단언).
+//      전개도 4^6 후보 중 이 제약과 ①을 동시에 만족 = 4096종 전부.
+//   ③ 스티커 엔진의 자리 순열이 cubeEngine.movePermutation 33종(face 18·slice 9·
+//      통째 6)과 전수 일치 (_out/diag_w.txt 표 search: 33종 전수 통과 표 1종).
+//   ④ 중심 6칸 사진각 == centerModel(center 캡 정본, S3-0 green) 33/33 (_out/v19.txt G1).
+//   ⑤ 왕복 1000회·경로무관(4수 전수 10만종 충돌 5.8만쌍 상이 0)·slice 1000종 (_out/v19.txt).
 export const FACE_UP = {
   U: V(0, 0, -1), D: V(0, 0, 1), F: V(0, 1, 0),
-  B: V(0, -1, 0), R: V(0, 1, 0), L: V(0, 1, 0),
+  B: V(0, 1, 0), R: V(0, 1, 0), L: V(0, 1, 0),
 };
-// 전개도 열+ 방향 (row-major 칸 c = 3*r0 + c0의 c0+)
 export const FACE_RIGHT = {
-  U: V(1, 0, 0), D: V(-1, 0, 0), F: V(-1, 0, 0),
-  B: V(1, 0, 0), R: V(0, 0, -1), L: V(0, 0, 1),
+  U: V(1, 0, 0), D: V(1, 0, 0), F: V(1, 0, 0),
+  B: V(-1, 0, 0), R: V(0, 0, -1), L: V(0, 0, 1),
+};
+
+// [각도 표] FACE_UP_ANGLE = 사진 0도 기준선. 중심 캡 엔진(centerModel, S3-0 green)과
+//   동일 좌표계를 쓰기 위한 정본 (S3 검증·복원 테이블 키가 이 규약).
+//   칸 표 FACE_UP과 B면에서 180도 어긋나고, faceAngle는 이 규약만 쓴다.
+export const FACE_UP_ANGLE = {
+  U: V(0, 0, -1), D: V(0, 0, 1), F: V(0, 1, 0),
+  B: V(0, -1, 0), R: V(0, 1, 0), L: V(0, 1, 0),
 };
 
 export const AXIS = { x: V(1, 0, 0), y: V(0, 1, 0), z: V(0, 0, 1) };
@@ -42,10 +61,11 @@ export function rot90of(v, axis, dir) {
 }
 
 // 면 정면에서 본 시계 각 (시계 = right 방향, right = up × normal)
+//   기준선은 중심 캡 정본 규약(FACE_UP_ANGLE).
 export function faceAngle(faceIdx, up) {
   const face = FACES[faceIdx];
   const n = FACE_NORMAL[face];
-  const ref = FACE_UP[face];
+  const ref = FACE_UP_ANGLE[face];
   const right = cross(ref, n);
   const deg = Math.round((Math.atan2(dot(up, right), dot(up, ref)) * 180) / Math.PI);
   const a = ((deg % 360) + 360) % 360;
@@ -103,7 +123,7 @@ export function faceletInitial(q) {
   return {
     pos: faceletCoord(q),
     normal: FACE_NORMAL[face].slice(),
-    up: FACE_UP[face].slice(),
+    up: FACE_UP_ANGLE[face].slice(),
   };
 }
 
@@ -113,8 +133,42 @@ export function rotateTriple(v, axis, dir, power) {
   return out;
 }
 
+// ── facelet 테이블 (cubejs lib/cube.js의 centerFacelet / cornerFacelet / edgeFacelet) ──
+//   조각 기하 정의이므로 기하 정본인 이 파일에 둔다 (규칙 4).
+export const CENTER_FACELET = [4, 13, 22, 31, 40, 49];
+export const CORNER_FACELETS = [
+  [8, 9, 20], [6, 18, 38], [0, 36, 47], [2, 45, 11],
+  [29, 26, 15], [27, 44, 24], [33, 53, 42], [35, 17, 51],
+];
+export const EDGE_FACELETS = [
+  [5, 10], [7, 19], [3, 37], [1, 46],
+  [32, 16], [28, 25], [30, 43], [34, 52],
+  [23, 12], [21, 41], [50, 39], [48, 14],
+];
+
+// facelet p의 종류: 0 중심, 1 코너, 2 모서리
+export const KIND_OF = new Array(54).fill(-1);
+CENTER_FACELET.forEach((p) => { KIND_OF[p] = 0; });
+CORNER_FACELETS.flat().forEach((p) => { KIND_OF[p] = 1; });
+EDGE_FACELETS.flat().forEach((p) => { KIND_OF[p] = 2; });
+
+// facelet q가 정방향에서 속한 코너/모서리 index
+export const CORNER_OF = new Array(54).fill(-1);
+CORNER_FACELETS.forEach((c, i) => c.forEach((p) => { CORNER_OF[p] = i; }));
+export const EDGE_OF = new Array(54).fill(-1);
+EDGE_FACELETS.forEach((c, i) => c.forEach((p) => { EDGE_OF[p] = i; }));
+
 export function inLayerCheck(axisKey, layerValue, pos) {
   if (axisKey === null) return true;
   const idx = axisKey === 'x' ? 0 : axisKey === 'y' ? 1 : 2;
   return pos[idx] === layerValue;
+}
+
+// 전개도 칸 표 자기 일관성 단언 (로더 시점): FACE_RIGHT == cross(FACE_UP, FACE_NORMAL)
+for (const f of FACES) {
+  const w = cross(FACE_UP[f], FACE_NORMAL[f]);
+  const g = FACE_RIGHT[f];
+  if (w[0] !== g[0] || w[1] !== g[1] || w[2] !== g[2]) {
+    throw new Error('geom3d FACE_RIGHT[' + f + '] != cross(FACE_UP, FACE_NORMAL)');
+  }
 }

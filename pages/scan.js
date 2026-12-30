@@ -15,6 +15,7 @@ import { netCells } from '../src/lib/net.mjs';
 import { checkSquare, splitFace, matchCells, toFacelets } from '../src/lib/photo.mjs';
 import { validateInput } from '../src/lib/input.mjs';
 import { solvedCenters } from '../src/lib/cubeEngine.mjs';
+import { pieceRenderRots } from '../src/lib/pieceModel.mjs';
 import { saveState, loadState } from '../src/lib/storage.mjs';
 
 const getStorage = () => (typeof window === 'undefined' ? null : window.localStorage);
@@ -139,25 +140,32 @@ export default function PhotoScan() {
 
           {shown && (
             <div className="net" id="scan-grid">
-              {netCells().map((row, ri) => (
-                <div key={ri} className="netrow">
-                  {row.map((c, ci) => {
-                    if (!c) return <div key={ci} className="cell blank" />;
-                    const piece = shown[c.idx];
-                    const low = lowSet.has(c.idx);
-                    return (
-                      <div key={c.face + '-' + c.cell}
-                        className={'cell face' + c.face + (c.cell === 4 ? ' center' : '') +
-                          (low ? ' blink' : '')}
-                        onClick={() => cycleCell(c.idx)}
-                        title={'칸 ' + (c.idx + 1) + ' → 조각 ' + (piece + 1) +
-                          (low ? ' (신뢰도 낮음, 눌러 정정)' : '')}>
-                        <span className="mark">{piece === null || piece < 0 ? '?' : String(piece + 1)}</span>
-                      </div>
-                    );
-                  })}
-                </div>
-              ))}
+              {(() => {
+                // S6: 인식된 배치(facelets)로 조각 사진 각 계산 (미인식 칸은 각 0)
+                const complete = shown.every((v) => v >= 0);
+                const rots = complete ? pieceRenderRots(shown) : new Array(54).fill(0);
+                return netCells().map((row, ri) => (
+                  <div key={ri} className="netrow">
+                    {row.map((c, ci) => {
+                      if (!c) return <div key={ci} className="cell blank" />;
+                      const piece = shown[c.idx];
+                      const low = lowSet.has(c.idx);
+                      const deg = rots[c.idx] || 0;
+                      return (
+                        <div key={c.face + '-' + c.cell}
+                          className={'cell face' + c.face + (c.cell === 4 ? ' center' : '') +
+                            (low ? ' blink' : '')}
+                          onClick={() => cycleCell(c.idx)}
+                          title={'칸 ' + (c.idx + 1) + ' → 조각 ' + (piece + 1) +
+                            ' 회전 ' + deg + '도' +
+                            (low ? ' (신뢰도 낮음, 눌러 정정)' : '')}>
+                          <span className="mark" style={{ transform: 'rotate(' + deg + 'deg)' }}>{piece === null || piece < 0 ? '?' : String(piece + 1)}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ));
+              })()}
             </div>
           )}
         </div>
