@@ -6,6 +6,9 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'out');
 const port = Number(process.argv[2] || 4173);
+// next.config.js의 basePath (정적 export는 out/ 루트에 그대로 나오므로
+//   프리뷰에서는 /piccube-solver 접두사를 벗겨서 out/ 루트에 대응해 서빙한다)
+const BASE = '/piccube-solver';
 const TYPE = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css',
   '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png',
@@ -13,7 +16,8 @@ const TYPE = {
 };
 
 http.createServer((req, res) => {
-  const p = decodeURIComponent(req.url.split('?')[0]);
+  let p = decodeURIComponent(req.url.split('?')[0]);
+  if (p.startsWith(BASE)) p = p.slice(BASE.length) || '/';
   let f = path.join(root, p);
   if (!f.startsWith(root)) { res.writeHead(403); return res.end('403'); }
   if (fs.existsSync(f) && fs.statSync(f).isDirectory()) f = path.join(f, 'index.html');
